@@ -1,4 +1,4 @@
-name: Publish to npm and JSR
+name: Publish to JSR and npm
 
 on:
   release:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  publish:
+  publish-jsr:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -16,13 +16,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
       - name: Run unit tests
         run: npm test
-      - name: Publish to JSR (OIDC)
-        run: npx jsr publish
-        continue-on-error: true
-      - name: Publish to npm
+      - name: Publish to JSR via GitHub OIDC
+        run: npx -y jsr publish
+
+  publish-npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Upgrade npm for OIDC Trusted Publishing
+        run: npm install -g npm@latest
+      - name: Run unit tests
+        run: npm test
+      - name: Publish to npm (Trusted Publisher OIDC)
+        if: ${{ secrets.NPM_TOKEN == '' }}
+        run: npm publish --provenance --access public
+      - name: Publish to npm (NPM_TOKEN fallback)
+        if: ${{ secrets.NPM_TOKEN != '' }}
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
